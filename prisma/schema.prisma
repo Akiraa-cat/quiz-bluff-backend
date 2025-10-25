@@ -1,0 +1,93 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PLAYER
+  JOKER
+}
+
+model Match {
+  id            String          @id @default(cuid())
+  code          String          @unique
+  quizTitle     String
+  hostName      String
+  joker_count   Int             @default(1)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime        @default(now())
+  
+  players       Player[]
+  questions     MatchQuestion[]
+  jokerVotes    JokerVote[]
+}
+
+model MatchQuestion {
+  id              String    @id @default(cuid())
+  matchId         String
+  question_text   String
+  option_a        String
+  option_b        String
+  option_c        String
+  option_d        String
+  correct_option  String
+  orderIndex      Int
+  
+  match           Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  answers         Answer[]
+  
+  @@index([matchId])
+}
+
+model Player {
+  id          String      @id @default(cuid())
+  matchId     String
+  username    String
+  role        Role        @default(PLAYER)
+  score       Int         @default(0)
+  eliminated  Boolean     @default(false)
+  connected   Boolean     @default(true)
+  joinedAt    DateTime    @default(now())
+  
+  match       Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  answers     Answer[]
+  votesGiven  JokerVote[] @relation("VoterRelation")
+  votesReceived JokerVote[] @relation("TargetRelation")
+  
+  @@index([matchId])
+}
+
+model Answer {
+  id              String          @id @default(cuid())
+  playerId        String
+  questionId      String
+  selected_option String
+  is_correct      Boolean
+  createdAt       DateTime        @default(now())
+  
+  player          Player          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  question        MatchQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  @@index([playerId])
+  @@index([questionId])
+}
+
+model JokerVote {
+  id          String    @id @default(cuid())
+  matchId     String
+  voterId     String
+  targetId    String
+  createdAt   DateTime  @default(now())
+  
+  match       Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  voter       Player    @relation("VoterRelation", fields: [voterId], references: [id], onDelete: Cascade)
+  target      Player    @relation("TargetRelation", fields: [targetId], references: [id], onDelete: Cascade)
+  
+  @@index([matchId])
+}
